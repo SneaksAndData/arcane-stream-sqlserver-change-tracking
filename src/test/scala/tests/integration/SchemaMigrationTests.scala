@@ -172,7 +172,7 @@ object SchemaMigrationTests extends ZIOSpecDefault:
     for
       _        <- TestSystem.putEnv("STREAMCONTEXT__RUNMODE", "migrate")
       migrator <- Common.getTestApp(Duration.fromSeconds(10), getStreamContextLayer(context)).fork
-      _        <- migrator.runOrFail(Duration.fromSeconds(5))
+      _        <- migrator.runOrFail(Duration.fromSeconds(5)).ensuring(migrator.interrupt)
       _        <- TestSystem.putEnv("STREAMCONTEXT__RUNMODE", "stream")
     yield ()
 
@@ -208,7 +208,7 @@ object SchemaMigrationTests extends ZIOSpecDefault:
           _            <- Common.insertData(dbName, sourceConnection, sourceTableName, streamingData)
 
           _ <- ZIO.sleep(Duration.fromSeconds(5))
-          _ <- streamRunner.runOrFail(Duration.fromSeconds(10))
+          _ <- streamRunner.runOrFail(Duration.fromSeconds(10)).ensuring(streamRunner.interrupt)
 
           // update SOURCE (SQL) schema with a new column
           _ <- Common.addColumns(dbName, sourceConnection, sourceTableName, "NewName VARCHAR(100)")
@@ -222,7 +222,9 @@ object SchemaMigrationTests extends ZIOSpecDefault:
           streamRunnerAfterSchemaChange <- Common
             .getTestApp(Duration.fromSeconds(15), getStreamContextLayer(context))
             .fork
-          _ <- streamRunnerAfterSchemaChange.runOrFail(Duration.fromSeconds(10))
+          _ <- streamRunnerAfterSchemaChange
+            .runOrFail(Duration.fromSeconds(10))
+            .ensuring(streamRunnerAfterSchemaChange.interrupt)
 
           // read target table after schema migration
           afterStream <- readTarget(
@@ -264,7 +266,7 @@ object SchemaMigrationTests extends ZIOSpecDefault:
           streamRunner <- Common.getTestApp(Duration.fromSeconds(15), getStreamContextLayer(context)).fork
           _            <- Common.insertUpdatedData(dbName, sourceConnection, sourceTableName, streamingData)
 
-          _ <- streamRunner.runOrFail(Duration.fromSeconds(10))
+          _ <- streamRunner.runOrFail(Duration.fromSeconds(10)).ensuring(streamRunner.interrupt)
 
           // update SOURCE (SQL) schema by removing the column
           _ <- Common.removeColumns(dbName, sourceConnection, sourceTableName, "NewName")
@@ -278,7 +280,9 @@ object SchemaMigrationTests extends ZIOSpecDefault:
           streamRunnerAfterSchemaChange <- Common
             .getTestApp(Duration.fromSeconds(15), getStreamContextLayer(context))
             .fork
-          _ <- streamRunnerAfterSchemaChange.runOrFail(Duration.fromSeconds(10))
+          _ <- streamRunnerAfterSchemaChange
+            .runOrFail(Duration.fromSeconds(10))
+            .ensuring(streamRunnerAfterSchemaChange.interrupt)
 
           afterEvolution <- readTarget(
             context.sink.targetTableFullName,
