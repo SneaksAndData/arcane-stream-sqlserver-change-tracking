@@ -203,7 +203,7 @@ object StreamRunner extends ZIOSpecDefault:
       migrator <- Common
         .getTestApp(Duration.fromSeconds(10), getStreamingStreamContextLayer(source, target, modificationsJson))
         .fork
-      _ <- migrator.runOrFail(Duration.fromSeconds(5))
+      _ <- migrator.runOrFail(Duration.fromSeconds(5)).ensuring(migrator.interrupt)
       _ <- TestSystem.putEnv("STREAMCONTEXT__RUNMODE", "stream")
     yield ()
 
@@ -235,7 +235,7 @@ object StreamRunner extends ZIOSpecDefault:
             streamingData
           )
 
-          _ <- insertRunner.runOrFail(Duration.fromSeconds(5))
+          _ <- insertRunner.runOrFail(Duration.fromSeconds(5)).ensuring(insertRunner.interrupt)
 
           afterStream <- readTarget(context.sink.targetTableFullName, "Id, Name", IntStrDecoder)
 
@@ -251,7 +251,7 @@ object StreamRunner extends ZIOSpecDefault:
             backfillData
           )
 
-          _ <- backfillRunner.runOrFail(Duration.fromSeconds(5))
+          _ <- backfillRunner.runOrFail(Duration.fromSeconds(5)).ensuring(backfillRunner.interrupt)
 
           afterBackfill <- readTarget(context.sink.targetTableFullName, "Id, Name", IntStrDecoder)
 
@@ -272,7 +272,7 @@ object StreamRunner extends ZIOSpecDefault:
             deletedData
           )
 
-          _ <- deleteUpdateRunner.runOrFail(Duration.fromSeconds(10))
+          _ <- deleteUpdateRunner.runOrFail(Duration.fromSeconds(10)).ensuring(deleteUpdateRunner.interrupt)
 
           afterUpdateDelete <- readTarget(
             context.sink.targetTableFullName,
@@ -355,7 +355,7 @@ object StreamRunner extends ZIOSpecDefault:
             yield ()
           }
 
-          _ <- runner.runOrFail(Duration.fromSeconds(5))
+          _ <- runner.runOrFail(Duration.fromSeconds(5)).ensuring(runner.interrupt)
 
           rows <- readTarget(context.sink.targetTableFullName, "Id, Name", IntStrDecoder)
           cols <- ZIO.scoped {
@@ -406,8 +406,7 @@ object StreamRunner extends ZIOSpecDefault:
           latestVersion <- Common.getChangeTrackingVersion(dbName, sourceConnection)
 
           runner <- Common.getTestApp(Duration.fromSeconds(10), layer).fork
-          _      <- runner.runOrFail(Duration.fromSeconds(10))
-          _      <- runner.interrupt
+          _      <- runner.runOrFail(Duration.fromSeconds(10)).ensuring(runner.interrupt)
 
           rows <- readTarget(context.sink.targetTableFullName, "Id, Name", IntStrDecoder)
           watermark <- getWatermark(context.sink.targetTableFullName.split('.').last)(using
